@@ -14,7 +14,8 @@
   --color-popover: oklch(1 0 0);
   --color-popover-foreground: oklch(0.145 0 0);
 
-  --color-primary: oklch(0.205 0 0);
+  /* Datalore brand: warm amber/orange */
+  --color-primary: oklch(0.71 0.18 55);
   --color-primary-foreground: oklch(0.985 0 0);
 
   --color-secondary: oklch(0.97 0 0);
@@ -23,15 +24,17 @@
   --color-muted: oklch(0.97 0 0);
   --color-muted-foreground: oklch(0.556 0 0);
 
-  --color-accent: oklch(0.97 0 0);
-  --color-accent-foreground: oklch(0.205 0 0);
+  /* Accent picks up a faint orange tint so hover/focus stays on-brand
+     without pulling the whole surface into the warm palette. */
+  --color-accent: oklch(0.972 0.024 70);
+  --color-accent-foreground: oklch(0.31 0.1 55);
 
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-destructive-foreground: oklch(0.985 0 0);
 
   --color-border: oklch(0.922 0 0);
   --color-input: oklch(0.922 0 0);
-  --color-ring: oklch(0.708 0 0);
+  --color-ring: oklch(0.71 0.18 55);
 
   --color-chart-1: oklch(0.646 0.222 41.116);
   --color-chart-2: oklch(0.6 0.118 184.704);

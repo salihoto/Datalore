@@ -1,15 +1,24 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { Shell } from '@/components/shell/shell';
+import { RequireAuth } from '@/lib/auth/require-auth';
 import { AgentsPage } from '@/pages/agents';
 import { ExplorePage } from '@/pages/explore';
 import { HomePage } from '@/pages/home';
+import { LoginPage } from '@/pages/login/login-page';
 import { PlaceholderPage } from '@/pages/placeholder';
 
 function App() {
   return (
     <Routes>
-      <Route element={<Shell />}>
+      <Route element={<LoginPage />} path="/login" />
+
+      <Route
+        element={
+          <RequireAuth>
+            <Shell />
+          </RequireAuth>
+        }>
         <Route element={<HomePage />} index />
         <Route element={<ExplorePage />} path="explore" />
         <Route element={<PlaceholderPage label="Lineage" />} path="lineage" />
@@ -27,6 +36,7 @@ function App() {
           path="settings"
         />
       </Route>
+
       <Route element={<Navigate replace to="/" />} path="*" />
     </Routes>
   );

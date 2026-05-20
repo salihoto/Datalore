@@ -1,14 +1,14 @@
 import {
   Activity,
   ArrowUpRight,
+  BookOpen,
   ChevronRight,
   Database,
-  Network,
-  TestTube2,
-  TrendingDown,
+  Layers,
   TrendingUp,
+  Users,
 } from 'lucide-react';
-import { ComponentType } from 'react';
+import { ComponentType, useEffect, useState } from 'react';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -22,33 +22,122 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { cn } from '@/lib/utils';
+import { api } from '@/lib/api/client';
+import { useAuth } from '@/lib/auth/auth-context';
 
-const recentTables = [
-  { name: 'fct_orders', owner: 'data-eng', tag: 'PII', updated: '2h ago' },
-  { name: 'dim_customer', owner: 'data-eng', tag: 'Tier-1', updated: '6h ago' },
-  { name: 'stg_events', owner: 'platform', tag: 'Raw', updated: 'yesterday' },
-  {
-    name: 'mart_revenue_daily',
-    owner: 'analytics',
-    tag: 'Verified',
-    updated: 'yesterday',
-  },
-  {
-    name: 'audit_login_attempts',
-    owner: 'security',
-    tag: 'Restricted',
-    updated: '2 days ago',
-  },
-  {
-    name: 'fct_payments',
-    owner: 'data-eng',
-    tag: 'PII',
-    updated: '3 days ago',
-  },
+interface PagedResponse<T> {
+  data: T[];
+  paging?: { total?: number };
+}
+
+interface EntityReference {
+  displayName?: string;
+  name: string;
+}
+
+interface OwnerReference extends EntityReference {
+  type?: string;
+}
+
+interface TagLabel {
+  tagFQN: string;
+}
+
+interface TableSummary {
+  database?: EntityReference;
+  databaseSchema?: EntityReference;
+  displayName?: string;
+  fullyQualifiedName?: string;
+  id: string;
+  name: string;
+  owners?: OwnerReference[];
+  tags?: TagLabel[];
+  updatedAt?: number;
+}
+
+const TIME_BUCKETS: Array<{ ms: number; suffix: string }> = [
+  { ms: 60_000, suffix: 'just now' },
+  { ms: 60 * 60_000, suffix: 'm ago' },
+  { ms: 24 * 60 * 60_000, suffix: 'h ago' },
+  { ms: 30 * 24 * 60 * 60_000, suffix: 'd ago' },
 ];
 
-const activity = [
+function formatUpdated(ts?: number): string {
+  if (!ts) return '';
+  const delta = Date.now() - ts;
+  if (delta < TIME_BUCKETS[0].ms) return TIME_BUCKETS[0].suffix;
+  if (delta < TIME_BUCKETS[1].ms)
+    return `${Math.floor(delta / 60_000)}${TIME_BUCKETS[1].suffix}`;
+  if (delta < TIME_BUCKETS[2].ms)
+    return `${Math.floor(delta / 3_600_000)}${TIME_BUCKETS[2].suffix}`;
+  if (delta < TIME_BUCKETS[3].ms)
+    return `${Math.floor(delta / 86_400_000)}${TIME_BUCKETS[3].suffix}`;
+
+  return new Date(ts).toLocaleDateString();
+}
+
+function ownerLabel(owners?: OwnerReference[]): string {
+  if (!owners?.length) return '—';
+
+  return owners
+    .map((o) => o.displayName ?? o.name)
+    .filter(Boolean)
+    .join(', ');
+}
+
+function StatCard({
+  delta,
+  hint,
+  icon: Icon,
+  label,
+  loading,
+  value,
+}: {
+  delta?: string;
+  hint?: string;
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  loading: boolean;
+  value: number | null;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          {loading ? (
+            <span className="text-muted-foreground">…</span>
+          ) : (
+            (value ?? 0).toLocaleString()
+          )}
+        </CardTitle>
+        <CardAction>
+          <Icon className="text-muted-foreground size-4" />
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground flex items-center gap-1 text-xs">
+          {delta ? (
+            <>
+              <TrendingUp className="text-primary size-3" />
+              <span className="text-primary">{delta}</span>
+            </>
+          ) : null}
+          <span>{hint ?? ' '}</span>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface Counts {
+  databases: number | null;
+  glossaryTerms: number | null;
+  tables: number | null;
+  users: number | null;
+}
+
+const MOCK_ACTIVITY = [
   {
     action: 'ran a quality test on',
     target: 'fct_orders',
@@ -75,60 +164,89 @@ const activity = [
   },
 ];
 
-function StatCard({
-  delta,
-  hint,
-  icon: Icon,
-  label,
-  trend,
-  value,
-}: {
-  delta: string;
-  hint: string;
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  trend: 'up' | 'down';
-  value: string;
-}) {
-  const TrendIcon = trend === 'up' ? TrendingUp : TrendingDown;
+async function countOf(path: string): Promise<number | null> {
+  try {
+    const r = await api<PagedResponse<unknown>>(`${path}?limit=1`);
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tracking-tight">
-          {value}
-        </CardTitle>
-        <CardAction>
-          <Icon className="text-muted-foreground size-4" />
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground flex items-center gap-1 text-xs">
-          <TrendIcon
-            className={cn(
-              'size-3',
-              trend === 'up' ? 'text-emerald-600' : 'text-rose-600'
-            )}
-          />
-          <span
-            className={trend === 'up' ? 'text-emerald-600' : 'text-rose-600'}>
-            {delta}
-          </span>
-          <span>{hint}</span>
-        </p>
-      </CardContent>
-    </Card>
-  );
+    return r.paging?.total ?? r.data.length;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchRecentTables(): Promise<TableSummary[]> {
+  try {
+    const r = await api<PagedResponse<TableSummary>>(
+      '/api/v1/tables?limit=6&fields=owners,tags,database,databaseSchema'
+    );
+
+    return r.data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export function HomePage() {
+  const { user } = useAuth();
+  const [counts, setCounts] = useState<Counts>({
+    databases: null,
+    glossaryTerms: null,
+    tables: null,
+    users: null,
+  });
+  const [countsLoading, setCountsLoading] = useState(true);
+  const [tables, setTables] = useState<TableSummary[]>([]);
+  const [tablesLoading, setTablesLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setCountsLoading(true);
+      const [tables, databases, users, glossaryTerms] = await Promise.all([
+        countOf('/api/v1/tables'),
+        countOf('/api/v1/databases'),
+        countOf('/api/v1/users'),
+        countOf('/api/v1/glossaryTerms'),
+      ]);
+      if (cancelled) return;
+      setCounts({ databases, glossaryTerms, tables, users });
+      setCountsLoading(false);
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setTablesLoading(true);
+      const rows = await fetchRecentTables();
+      if (cancelled) return;
+      setTables(rows);
+      setTablesLoading(false);
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const greeting = user?.name
+    ? `Welcome back, ${user.name === 'admin' ? 'admin' : user.name}`
+    : 'Welcome back';
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Welcome back, Salih
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
         <p className="text-muted-foreground text-sm">
           Here&apos;s what&apos;s happening across your data platform.
         </p>
@@ -136,36 +254,32 @@ export function HomePage() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          delta="+8.2%"
-          hint="vs. last week"
+          hint="across your sources"
           icon={Database}
           label="Tables"
-          trend="up"
-          value="4,218"
+          loading={countsLoading}
+          value={counts.tables}
         />
         <StatCard
-          delta="+12.4%"
-          hint="last 24h"
-          icon={Activity}
-          label="Pipelines run"
-          trend="up"
-          value="312"
+          hint="connected"
+          icon={Layers}
+          label="Databases"
+          loading={countsLoading}
+          value={counts.databases}
         />
         <StatCard
-          delta="−3"
-          hint="vs. yesterday"
-          icon={TestTube2}
-          label="Quality alerts"
-          trend="down"
-          value="7"
+          hint="active users"
+          icon={Users}
+          label="Users"
+          loading={countsLoading}
+          value={counts.users}
         />
         <StatCard
-          delta="+2.1%"
-          hint="this month"
-          icon={Network}
-          label="Lineage edges"
-          trend="up"
-          value="12.4k"
+          hint="across all glossaries"
+          icon={BookOpen}
+          label="Glossary terms"
+          loading={countsLoading}
+          value={counts.glossaryTerms}
         />
       </div>
 
@@ -197,33 +311,58 @@ export function HomePage() {
               <TabsContent
                 className="overflow-hidden rounded-md border"
                 value="recent">
-                <ul className="divide-y">
-                  {recentTables.map((t) => (
-                    <li
-                      className="group hover:bg-accent/40 flex cursor-pointer items-center justify-between gap-4 px-4 py-2.5"
-                      key={t.name}>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="bg-muted flex size-7 shrink-0 items-center justify-center rounded-md">
-                          <Database className="text-muted-foreground size-3.5" />
+                {tablesLoading ? (
+                  <ul className="divide-y">
+                    {[0, 1, 2, 3].map((i) => (
+                      <li
+                        className="flex items-center gap-3 px-4 py-2.5"
+                        key={i}>
+                        <div className="bg-muted size-7 shrink-0 animate-pulse rounded-md" />
+                        <div className="flex-1 space-y-1.5">
+                          <div className="bg-muted h-3 w-40 animate-pulse rounded" />
+                          <div className="bg-muted h-2.5 w-24 animate-pulse rounded" />
                         </div>
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium">
-                            {t.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : tables.length === 0 ? (
+                  <div className="bg-muted/30 text-muted-foreground p-12 text-center text-sm">
+                    No tables yet. Run an ingestion to populate the catalog.
+                  </div>
+                ) : (
+                  <ul className="divide-y">
+                    {tables.map((t) => (
+                      <li
+                        className="group hover:bg-accent flex cursor-pointer items-center justify-between gap-4 px-4 py-2.5"
+                        key={t.id}>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="bg-muted flex size-7 shrink-0 items-center justify-center rounded-md">
+                            <Database className="text-muted-foreground size-3.5" />
                           </div>
-                          <div className="text-muted-foreground truncate text-xs">
-                            {t.owner} · {t.updated}
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-medium">
+                              {t.displayName ?? t.name}
+                            </div>
+                            <div className="text-muted-foreground truncate text-xs">
+                              {ownerLabel(t.owners)}
+                              {t.updatedAt
+                                ? ` · ${formatUpdated(t.updatedAt)}`
+                                : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge className="font-normal" variant="outline">
-                          {t.tag}
-                        </Badge>
-                        <ChevronRight className="text-muted-foreground size-4 opacity-0 group-hover:opacity-100" />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                        <div className="flex items-center gap-2">
+                          {t.tags?.[0] ? (
+                            <Badge className="font-normal" variant="outline">
+                              {t.tags[0].tagFQN.split('.').pop()}
+                            </Badge>
+                          ) : null}
+                          <ChevronRight className="text-muted-foreground size-4 opacity-0 group-hover:opacity-100" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </TabsContent>
 
               <TabsContent
@@ -243,12 +382,15 @@ export function HomePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Activity</CardTitle>
-            <CardDescription>Last 24 hours.</CardDescription>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Activity className="size-4" />
+              Activity
+            </CardTitle>
+            <CardDescription>Sample feed (mock).</CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="space-y-3 text-sm">
-              {activity.map((a, i) => (
+              {MOCK_ACTIVITY.map((a, i) => (
                 <li className="flex items-start gap-3" key={i}>
                   <Avatar className="size-7">
                     <AvatarFallback className="text-[10px]">

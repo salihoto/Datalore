@@ -17,7 +17,9 @@ import {
   User,
 } from 'lucide-react';
 import { ComponentType } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+
+import { useAuth } from '@/lib/auth/auth-context';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -134,18 +136,37 @@ function NavSection({ items, title }: { items: NavItem[]; title?: string }) {
   );
 }
 
+function initialsFor(name: string): string {
+  const parts = name
+    .replace(/[._-]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 export function Shell() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { logout, user } = useAuth();
   const current = ALL_NAV.find((n) => n.to === location.pathname);
   const label = current?.label ?? 'Datalore';
   const parent = NAV_PARENT[location.pathname] ?? 'Workspace';
+  const initials = user ? initialsFor(user.name) : 'U';
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <TooltipProvider>
       <div className="bg-background text-foreground flex min-h-screen">
         <aside className="bg-muted/30 flex w-60 shrink-0 flex-col border-r">
           <div className="flex h-14 items-center gap-2 border-b px-4">
-            <div className="bg-foreground text-background flex size-7 items-center justify-center rounded">
+            <div className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded">
               <Sparkles className="size-3.5" />
             </div>
             <div className="flex flex-col leading-tight">
@@ -236,8 +257,8 @@ export function Shell() {
                     size="icon"
                     variant="ghost">
                     <Avatar className="size-7">
-                      <AvatarFallback className="bg-foreground text-background text-[11px]">
-                        SA
+                      <AvatarFallback className="bg-primary text-primary-foreground text-[11px]">
+                        {initials}
                       </AvatarFallback>
                     </Avatar>
                   </Button>
@@ -245,9 +266,11 @@ export function Shell() {
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-0.5">
-                      <span className="text-sm font-medium">Salih</span>
+                      <span className="text-sm font-medium">
+                        {user?.name ?? 'You'}
+                      </span>
                       <span className="text-muted-foreground text-xs">
-                        salihatilay@gmail.com
+                        {user?.email ?? ''}
                       </span>
                     </div>
                   </DropdownMenuLabel>
@@ -255,11 +278,11 @@ export function Shell() {
                   <DropdownMenuItem>
                     <User /> Profile
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate('/settings')}>
                     <Settings /> Settings
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive">
+                  <DropdownMenuItem onSelect={handleLogout} variant="destructive">
                     <LogOut /> Sign out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
