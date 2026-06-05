@@ -16,7 +16,9 @@ export default defineConfig({
     port: 3001,
     strictPort: true,
     proxy: {
-      '/api': {
+      // Regex with `^/api/` so it only matches the actual backend API path
+      // (avoids hijacking client routes like /apiCollection/:fqn and /apiEndpoint/:fqn).
+      '^/api/': {
         target: BACKEND,
         changeOrigin: true,
       },

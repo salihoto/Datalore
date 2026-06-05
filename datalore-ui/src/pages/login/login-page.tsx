@@ -1,15 +1,9 @@
 import { Sparkles } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
+import { CarouselLayout } from '@/components/auth/carousel-layout';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -22,7 +16,8 @@ export function LoginPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as LocationState | null)?.from?.pathname ?? '/';
+  const from =
+    (location.state as LocationState | null)?.from?.pathname ?? '/';
 
   const [email, setEmail] = useState('admin@open-metadata.org');
   const [password, setPassword] = useState('admin');
@@ -53,63 +48,83 @@ export function LoginPage() {
   };
 
   return (
-    <div className="bg-muted/30 flex min-h-screen items-center justify-center px-6">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex items-center gap-2 self-center">
-          <div className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-md">
-            <Sparkles className="size-4" />
-          </div>
-          <span className="text-lg font-semibold tracking-tight">Datalore</span>
+    <CarouselLayout>
+      <div className="flex flex-col gap-6" data-testid="signin-page">
+        <div
+          aria-hidden
+          className="bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-md"
+          data-testid="brand-logo-image">
+          <Sparkles className="size-5" />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Sign in</CardTitle>
-            <CardDescription>
-              Use your OpenMetadata credentials to access the workspace.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  autoComplete="email"
-                  id="email"
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  type="email"
-                  value={email}
-                />
-              </div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Welcome to Datalore
+        </h1>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  autoComplete="current-password"
-                  id="password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  type="password"
-                  value={password}
-                />
-              </div>
+        <form
+          className="flex flex-col gap-4"
+          data-testid="login-form-container"
+          onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-2" data-testid="email">
+            <Label htmlFor="email">
+              Email <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              autoComplete="email"
+              autoFocus
+              id="email"
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
+              required
+              type="email"
+              value={email}
+            />
+          </div>
 
-              {error ? (
-                <p className="text-destructive text-sm">{error}</p>
-              ) : null}
+          <div className="flex flex-col gap-2" data-testid="password">
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="password">
+                Password <span className="text-destructive">*</span>
+              </Label>
+              <Link
+                className="text-primary text-xs hover:underline"
+                data-testid="forgot-password"
+                to="/forgot-password">
+                Forgot Password
+              </Link>
+            </div>
+            <Input
+              autoComplete="current-password"
+              id="password"
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              required
+              type="password"
+              value={password}
+            />
+          </div>
 
-              <Button disabled={submitting} type="submit">
-                {submitting ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+          {error ? (
+            <p className="text-destructive text-sm" role="alert">
+              {error}
+            </p>
+          ) : null}
 
-        <p className="text-muted-foreground text-center text-xs">
-          Local dev: admin@open-metadata.org / admin
-        </p>
+          <Button data-testid="login" disabled={submitting} type="submit">
+            {submitting ? 'Signing in…' : 'Sign In'}
+          </Button>
+        </form>
+
+        <div className="text-muted-foreground flex items-center justify-center gap-1 text-sm">
+          <span>New to the platform?</span>
+          <Link
+            className="text-primary font-medium hover:underline"
+            data-testid="signup"
+            to="/register">
+            Create Account
+          </Link>
+        </div>
       </div>
-    </div>
+    </CarouselLayout>
   );
 }
