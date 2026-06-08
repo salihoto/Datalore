@@ -6,6 +6,9 @@ import { APICollectionDetailPage } from '@/pages/entity/api-collection/api-colle
 import { APIEndpointDetailPage } from '@/pages/entity/api-endpoint/api-endpoint-detail-page';
 import { ChartDetailPage } from '@/pages/entity/chart/chart-detail-page';
 import { ContainerDetailPage } from '@/pages/entity/container/container-detail-page';
+import { DataQualityPage } from '@/pages/data-quality/data-quality-page';
+import { TestCaseDetailPage } from '@/pages/data-quality/test-case-detail-page';
+import { TestSuiteDetailPage } from '@/pages/data-quality/test-suite-detail-page';
 import { DashboardDetailPage } from '@/pages/entity/dashboard/dashboard-detail-page';
 import { DatabaseDetailPage } from '@/pages/entity/database/database-detail-page';
 import { DatabaseSchemaDetailPage } from '@/pages/entity/database-schema/database-schema-detail-page';
@@ -52,10 +55,12 @@ function App() {
         <Route element={<ExplorePage />} path="explore" />
         <Route element={<LineagePage />} path="lineage" />
 
-        <Route
-          element={<PlaceholderPage label="Data Quality" />}
-          path="data-quality"
-        />
+        <Route element={<DataQualityPage />} path="data-quality" />
+        <Route element={<DataQualityPage />} path="data-quality/:tab" />
+        <Route element={<DataQualityPage />} path="data-quality/:tab/:subTab" />
+        <Route element={<TestCaseDetailPage />} path="test-case/:fqn" />
+        <Route element={<TestCaseDetailPage />} path="test-case/:fqn/:tab" />
+        <Route element={<TestSuiteDetailPage />} path="test-suite/:fqn" />
         <Route
           element={<PlaceholderPage label="Incident Manager" />}
           path="incident-manager"
